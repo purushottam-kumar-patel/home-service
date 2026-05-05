@@ -302,5 +302,7 @@ document.addEventListener('DOMContentLoaded', () => {
         el.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
         observer.observe(el);
     });
-    document.styleSheets[0]?.insertRule('.visible { opacity: 1 !important; transform: translateY(0) !important; }', 0);
+    const style = document.createElement('style');
+    style.innerHTML = '.visible { opacity: 1 !important; transform: translateY(0) !important; }';
+    document.head.appendChild(style);
 });
