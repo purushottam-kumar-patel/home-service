@@ -1,9 +1,12 @@
 from flask import Flask, render_template, request, jsonify, session
-import sqlite3, hashlib, secrets
+import sqlite3, hashlib, os
 from datetime import datetime
 
 app = Flask(__name__)
-app.secret_key = secrets.token_hex(32)
+# Use a fixed secret key — never regenerate randomly or sessions break on restart
+app.secret_key = os.environ.get('SECRET_KEY', 'serveease-super-secret-key-2026-do-not-change')
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.config['SESSION_COOKIE_SECURE'] = False  # Set True when using HTTPS
 DB_PATH = "serveease.db"
 
 # ─── DB INIT ────────────────────────────────────────────────────────────────
@@ -127,7 +130,7 @@ def register():
                          (user_id,category,bio,float(hourly_rate),'New'))
         conn.commit()
         session['user_id']=user_id; session['role']=role; session['name']=name
-        return jsonify({"status":"success","message":f"Welcome, {name}!","role":role})
+        return jsonify({"status":"success","message":f"Welcome, {name}!","role":role,"user_id":user_id,"name":name})
     except sqlite3.IntegrityError:
         return jsonify({"status":"error","message":"Email already registered."}), 409
     finally: conn.close()
@@ -141,7 +144,7 @@ def login():
     conn.close()
     if not user: return jsonify({"status":"error","message":"Invalid email or password."}), 401
     session['user_id']=user['id']; session['role']=user['role']; session['name']=user['name']
-    return jsonify({"status":"success","message":f"Welcome back, {user['name']}!","role":user['role'],"name":user['name']})
+    return jsonify({"status":"success","message":f"Welcome back, {user['name']}!","role":user['role'],"name":user['name'],"user_id":user['id'],"email":user['email']})
 
 @app.route('/api/logout', methods=['POST'])
 def logout():

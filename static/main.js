@@ -72,8 +72,10 @@ async function submitRegister(e) {
     const data = await res.json();
     showFeedback(msg, data.status === 'success', data.message);
     if (data.status === 'success') {
-        localStorage.setItem('user_name', payload.name);
+        localStorage.setItem('user_id',   data.user_id);
+        localStorage.setItem('user_name', data.name);
         localStorage.setItem('user_role', data.role);
+        localStorage.setItem('user_email', payload.email);
         setTimeout(() => {
             closeModal('register-modal');
             window.location.href = data.role === 'provider' ? '/provider-dashboard' : '/dashboard';
@@ -95,8 +97,10 @@ async function submitLogin(e) {
     const data = await res.json();
     showFeedback(msg, data.status === 'success', data.message);
     if (data.status === 'success') {
-        localStorage.setItem('user_name', data.name);
-        localStorage.setItem('user_role', data.role);
+        localStorage.setItem('user_id',    data.user_id);
+        localStorage.setItem('user_name',  data.name);
+        localStorage.setItem('user_role',  data.role);
+        localStorage.setItem('user_email', data.email);
         setTimeout(() => {
             closeModal('login-modal');
             window.location.href = data.role === 'provider' ? '/provider-dashboard' : (data.role === 'admin' ? '/admin' : '/dashboard');
