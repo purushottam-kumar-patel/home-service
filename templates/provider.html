@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Provider Dashboard — ServeEase</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="dash-body">
+<header class="dash-header">
+    <a class="logo" href="/">Serve<span>Ease</span></a>
+    <nav class="dash-nav">
+        <a href="#requests" class="dash-link active">Booking Requests</a>
+        <a href="#earnings" class="dash-link">Earnings</a>
+        <a href="#profile" class="dash-link">My Profile</a>
+    </nav>
+    <div class="dash-user">
+        <span id="dash-username">Provider</span>
+        <button class="btn-outline small" onclick="doLogout()">Logout</button>
+    </div>
+</header>
+
+<main class="dash-main">
+    <div class="dash-welcome provider-banner">
+        <div>
+            <h1>Provider Dashboard 🔧</h1>
+            <p>Manage your bookings and grow your business with ServeEase.</p>
+        </div>
+        <div class="verified-badge" id="verified-badge" style="display:none">✅ Verified Provider</div>
+    </div>
+
+    <!-- EARNINGS STATS -->
+    <div class="stats-row" id="earnings">
+        <div class="stat-card accent"><div class="stat-num" id="p-total">—</div><div class="stat-label">Total Bookings</div></div>
+        <div class="stat-card accent"><div class="stat-num" id="p-pending">—</div><div class="stat-label">Pending Requests</div></div>
+        <div class="stat-card accent"><div class="stat-num" id="p-completed">—</div><div class="stat-label">Completed Jobs</div></div>
+        <div class="stat-card accent highlight-card"><div class="stat-num" id="p-earned">₹0</div><div class="stat-label">Total Earned</div></div>
+    </div>
+
+    <!-- BOOKING REQUESTS -->
+    <section id="requests" class="dash-section">
+        <h2>Incoming <span class="gradient-text">Requests</span></h2>
+        <div class="table-wrap">
+            <table class="dash-table">
+                <thead>
+                    <tr><th>ID</th><th>Customer</th><th>Service</th><th>Address</th><th>Date & Time</th><th>Price</th><th>Status</th><th>Action</th></tr>
+                </thead>
+                <tbody id="provider-bookings-body">
+                    <tr><td colspan="8" class="loading-cell">Loading bookings...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- PROFILE CARD -->
+    <section id="profile" class="dash-section">
+        <h2>My <span class="gradient-text">Profile</span></h2>
+        <div class="profile-box">
+            <div class="profile-avatar provider-avatar" id="prov-avatar">?</div>
+            <div class="profile-details" id="prov-details">Loading profile...</div>
+        </div>
+    </section>
+</main>
+
+<script src="/static/main.js"></script>
+<script>
+const UID = parseInt(localStorage.getItem('user_id'));
+const UNAME = localStorage.getItem('user_name') || 'Provider';
+document.getElementById('dash-username').textContent = UNAME;
+document.getElementById('prov-avatar').textContent = UNAME.charAt(0).toUpperCase();
+
+async function loadProviderBookings() {
+    if (!UID) { window.location.href = '/'; return; }
+    const res = await fetch(`/api/provider-bookings?user_id=${UID}`);
+    const data = await res.json();
+    const tbody = document.getElementById('provider-bookings-body');
+    if (!data.bookings || !data.bookings.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="loading-cell">No bookings yet. Keep your profile updated!</td></tr>';
+        return;
+    }
+    let total=0, pending=0, completed=0, earned=0;
+    tbody.innerHTML = data.bookings.map(b => {
+        total++; if(b.status==='pending') pending++;
+        if(b.status==='completed'){completed++;earned+=b.price;}
+        const badge = `<span class="badge badge-${b.status}">${b.status}</span>`;
+        let action = '';
+        if (b.status === 'pending') {
+            action = `<button class="btn-xs accept" onclick="updateStatus(${b.id},'accepted')">Accept</button>
+                      <button class="btn-xs cancel" onclick="updateStatus(${b.id},'rejected')">Reject</button>`;
+        } else if (b.status === 'accepted') {
+            action = `<button class="btn-xs done" onclick="updateStatus(${b.id},'completed')">Mark Done</button>`;
+        }
+        return `<tr><td>#${b.id}</td><td>${b.customer_name}<br><small>${b.customer_phone}</small></td><td>${b.service}</td><td>${b.address}</td><td>${b.date}<br>${b.time}</td><td>₹${b.price}</td><td>${badge}</td><td>${action}</td></tr>`;
+    }).join('');
+    document.getElementById('p-total').textContent = total;
+    document.getElementById('p-pending').textContent = pending;
+    document.getElementById('p-completed').textContent = completed;
+    document.getElementById('p-earned').textContent = '₹'+earned.toLocaleString();
+}
+
+async function updateStatus(id, status) {
+    await fetch(`/api/bookings/${id}/status`, {
+        method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({status})
+    });
+    loadProviderBookings();
+}
+
+function loadProfile() {
+    document.getElementById('prov-details').innerHTML = `
+        <p><strong>Name:</strong> ${UNAME}</p>
+        <p><strong>Email:</strong> ${localStorage.getItem('user_email')||'—'}</p>
+        <p><strong>Role:</strong> Service Provider</p>
+    `;
+}
+
+loadProviderBookings(); loadProfile();
+</script>
+</body>
+</html>

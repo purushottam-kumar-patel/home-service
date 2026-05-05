@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Dashboard — ServeEase</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="dash-body">
+<header class="dash-header">
+    <a class="logo" href="/">Serve<span>Ease</span></a>
+    <nav class="dash-nav">
+        <a href="#bookings" class="dash-link active">My Bookings</a>
+        <a href="#profile" class="dash-link">Profile</a>
+        <a href="#review" class="dash-link">Leave Review</a>
+    </nav>
+    <div class="dash-user">
+        <span id="dash-username">Loading...</span>
+        <button class="btn-outline small" onclick="doLogout()">Logout</button>
+    </div>
+</header>
+
+<main class="dash-main">
+    <!-- WELCOME BANNER -->
+    <div class="dash-welcome">
+        <div>
+            <h1>Welcome back, <span class="gradient-text" id="welcome-name">—</span> 👋</h1>
+            <p>Manage your bookings and track your service history.</p>
+        </div>
+        <button class="btn-primary" onclick="window.location.href='/#services'">+ Book a Service</button>
+    </div>
+
+    <!-- STATS ROW -->
+    <div class="stats-row">
+        <div class="stat-card"><div class="stat-num" id="s-total">—</div><div class="stat-label">Total Bookings</div></div>
+        <div class="stat-card"><div class="stat-num" id="s-pending">—</div><div class="stat-label">Pending</div></div>
+        <div class="stat-card"><div class="stat-num" id="s-completed">—</div><div class="stat-label">Completed</div></div>
+        <div class="stat-card"><div class="stat-num" id="s-spent">—</div><div class="stat-label">Total Spent (₹)</div></div>
+    </div>
+
+    <!-- BOOKINGS TABLE -->
+    <section id="bookings" class="dash-section">
+        <h2>My <span class="gradient-text">Bookings</span></h2>
+        <div class="table-wrap">
+            <table class="dash-table" id="bookings-table">
+                <thead>
+                    <tr><th>ID</th><th>Service</th><th>Provider</th><th>Date & Time</th><th>Price</th><th>Status</th><th>Action</th></tr>
+                </thead>
+                <tbody id="bookings-body">
+                    <tr><td colspan="7" class="loading-cell">Loading bookings...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- LEAVE REVIEW -->
+    <section id="review" class="dash-section">
+        <h2>Leave a <span class="gradient-text">Review</span></h2>
+        <div class="review-form-box">
+            <form onsubmit="submitReview(event)">
+                <div class="form-row">
+                    <div class="input-group">
+                        <label>Booking ID</label>
+                        <input type="number" id="rv-booking" placeholder="From your bookings above" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Provider ID</label>
+                        <input type="number" id="rv-provider" placeholder="Provider ID" required>
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label>Rating (1–5 ⭐)</label>
+                    <div class="star-rating" id="star-rating">
+                        <span data-val="1" onclick="setRating(1)">★</span>
+                        <span data-val="2" onclick="setRating(2)">★</span>
+                        <span data-val="3" onclick="setRating(3)">★</span>
+                        <span data-val="4" onclick="setRating(4)">★</span>
+                        <span data-val="5" onclick="setRating(5)">★</span>
+                    </div>
+                    <input type="hidden" id="rv-rating" value="0">
+                </div>
+                <div class="input-group"><label>Comment</label><textarea id="rv-comment" rows="3" placeholder="Share your experience..." required></textarea></div>
+                <button type="submit" class="btn-primary">Submit Review</button>
+                <div id="review-msg" class="form-feedback"></div>
+            </form>
+        </div>
+    </section>
+
+    <!-- PROFILE -->
+    <section id="profile" class="dash-section">
+        <h2>My <span class="gradient-text">Profile</span></h2>
+        <div class="profile-box">
+            <div class="profile-avatar" id="profile-avatar">?</div>
+            <div class="profile-details" id="profile-details">Loading...</div>
+        </div>
+    </section>
+</main>
+<script src="/static/main.js"></script>
+<script>
+const USER_ID = parseInt(localStorage.getItem('user_id'));
+const USER_NAME = localStorage.getItem('user_name') || 'Guest';
+document.getElementById('welcome-name').textContent = USER_NAME;
+document.getElementById('dash-username').textContent = USER_NAME;
+
+async function loadBookings() {
+    if (!USER_ID) { window.location.href = '/'; return; }
+    const res = await fetch(`/api/my-bookings?user_id=${USER_ID}`);
+    const data = await res.json();
+    const tbody = document.getElementById('bookings-body');
+    if (!data.bookings.length) { tbody.innerHTML = '<tr><td colspan="7" class="loading-cell">No bookings yet. <a href="/#services">Book a service!</a></td></tr>'; return; }
+    let total=0, pending=0, completed=0, spent=0;
+    tbody.innerHTML = data.bookings.map(b => {
+        total++; if(b.status==='pending') pending++; if(b.status==='completed'){completed++;spent+=b.price;}
+        const badge = `<span class="badge badge-${b.status}">${b.status}</span>`;
+        const action = b.status==='completed' ? `<button class="btn-xs" onclick="prefillReview(${b.id},${b.provider_id})">Review</button>` : `<button class="btn-xs cancel" onclick="cancelBooking(${b.id})">Cancel</button>`;
+        return `<tr><td>#${b.id}</td><td>${b.service}</td><td>${b.provider_name||'—'}</td><td>${b.date} ${b.time}</td><td>₹${b.price}</td><td>${badge}</td><td>${action}</td></tr>`;
+    }).join('');
+    document.getElementById('s-total').textContent = total;
+    document.getElementById('s-pending').textContent = pending;
+    document.getElementById('s-completed').textContent = completed;
+    document.getElementById('s-spent').textContent = '₹'+spent;
+}
+
+async function cancelBooking(id) {
+    if (!confirm('Cancel this booking?')) return;
+    await fetch(`/api/bookings/${id}/status`, { method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({status:'cancelled'}) });
+    loadBookings();
+}
+
+function prefillReview(bid, pid) {
+    document.getElementById('rv-booking').value = bid;
+    document.getElementById('rv-provider').value = pid;
+    document.getElementById('review').scrollIntoView({behavior:'smooth'});
+}
+
+// Profile
+async function loadProfile() {
+    if (!USER_ID) return;
+    const pd = document.getElementById('profile-details');
+    const pa = document.getElementById('profile-avatar');
+    pa.textContent = USER_NAME.charAt(0).toUpperCase();
+    pd.innerHTML = `<p><strong>Name:</strong> ${USER_NAME}</p><p><strong>Email:</strong> ${localStorage.getItem('user_email')||'—'}</p><p><strong>Role:</strong> ${localStorage.getItem('user_role')||'user'}</p>`;
+}
+
+loadBookings(); loadProfile();
+</script>
+</body>
+</html>

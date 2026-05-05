@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel — ServeEase</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="dash-body admin-body">
+<header class="dash-header admin-header">
+    <a class="logo" href="/">Serve<span>Ease</span></a>
+    <nav class="dash-nav">
+        <a href="#stats" class="dash-link active">Dashboard</a>
+        <a href="#users" class="dash-link">Users</a>
+        <a href="#bookings" class="dash-link">Bookings</a>
+        <a href="#providers-admin" class="dash-link">Providers</a>
+    </nav>
+    <div class="dash-user">
+        <span class="admin-badge">👑 Admin</span>
+        <button class="btn-outline small" onclick="doLogout()">Logout</button>
+    </div>
+</header>
+
+<main class="dash-main">
+    <div class="dash-welcome admin-banner">
+        <div>
+            <h1>Admin <span class="gradient-text">Control Panel</span></h1>
+            <p>Manage the entire ServeEase platform from one place.</p>
+        </div>
+        <div class="admin-time" id="admin-time"></div>
+    </div>
+
+    <!-- STATS -->
+    <section id="stats" class="dash-section">
+        <h2>Platform <span class="gradient-text">Overview</span></h2>
+        <div class="stats-row admin-stats">
+            <div class="stat-card admin-card"><div class="stat-icon">👤</div><div class="stat-num" id="a-users">—</div><div class="stat-label">Total Users</div></div>
+            <div class="stat-card admin-card"><div class="stat-icon">🔧</div><div class="stat-num" id="a-providers">—</div><div class="stat-label">Providers</div></div>
+            <div class="stat-card admin-card"><div class="stat-icon">📅</div><div class="stat-num" id="a-bookings">—</div><div class="stat-label">Total Bookings</div></div>
+            <div class="stat-card admin-card"><div class="stat-icon">⏳</div><div class="stat-num" id="a-pending">—</div><div class="stat-label">Pending</div></div>
+            <div class="stat-card admin-card"><div class="stat-icon">✅</div><div class="stat-num" id="a-completed">—</div><div class="stat-label">Completed</div></div>
+            <div class="stat-card admin-card highlight-card"><div class="stat-icon">💰</div><div class="stat-num" id="a-revenue">₹0</div><div class="stat-label">Total Revenue</div></div>
+        </div>
+    </section>
+
+    <!-- USERS TABLE -->
+    <section id="users" class="dash-section">
+        <h2>All <span class="gradient-text">Users</span></h2>
+        <div class="table-wrap">
+            <table class="dash-table">
+                <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>City</th><th>Joined</th></tr></thead>
+                <tbody id="admin-users-body"><tr><td colspan="7" class="loading-cell">Loading...</td></tr></tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- BOOKINGS TABLE -->
+    <section id="bookings" class="dash-section">
+        <h2>All <span class="gradient-text">Bookings</span></h2>
+        <div class="table-wrap">
+            <table class="dash-table">
+                <thead><tr><th>ID</th><th>Customer</th><th>Provider</th><th>Service</th><th>Date</th><th>Price</th><th>Status</th></tr></thead>
+                <tbody id="admin-bookings-body"><tr><td colspan="7" class="loading-cell">Loading...</td></tr></tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- PROVIDERS TABLE -->
+    <section id="providers-admin" class="dash-section">
+        <h2>Manage <span class="gradient-text">Providers</span></h2>
+        <div class="table-wrap">
+            <table class="dash-table">
+                <thead><tr><th>ID</th><th>Name</th><th>Category</th><th>Rate/hr</th><th>Rating</th><th>Reviews</th><th>Verified</th><th>Action</th></tr></thead>
+                <tbody id="admin-providers-body"><tr><td colspan="8" class="loading-cell">Loading...</td></tr></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<script src="/static/main.js"></script>
+<script>
+// Live clock
+setInterval(()=>{document.getElementById('admin-time').textContent = new Date().toLocaleString('en-IN');}, 1000);
+
+async function loadStats() {
+    const r = await fetch('/api/admin/stats');
+    const {stats} = await r.json();
+    document.getElementById('a-users').textContent = stats.total_users;
+    document.getElementById('a-providers').textContent = stats.total_providers;
+    document.getElementById('a-bookings').textContent = stats.total_bookings;
+    document.getElementById('a-pending').textContent = stats.pending_bookings;
+    document.getElementById('a-completed').textContent = stats.completed_bookings;
+    document.getElementById('a-revenue').textContent = '₹' + (stats.total_revenue||0).toLocaleString();
+}
+
+async function loadUsers() {
+    const r = await fetch('/api/admin/users');
+    const {users} = await r.json();
+    document.getElementById('admin-users-body').innerHTML = users.map(u =>
+        `<tr><td>${u.id}</td><td>${u.name}</td><td>${u.email}</td><td>${u.phone||'—'}</td><td><span class="badge badge-${u.role}">${u.role}</span></td><td>${u.location||'—'}</td><td>${u.created_at.split('T')[0]}</td></tr>`
+    ).join('') || '<tr><td colspan="7" class="loading-cell">No users found.</td></tr>';
+}
+
+async function loadAdminBookings() {
+    const r = await fetch('/api/admin/bookings');
+    const {bookings} = await r.json();
+    document.getElementById('admin-bookings-body').innerHTML = bookings.map(b =>
+        `<tr><td>#${b.id}</td><td>${b.customer}</td><td>${b.provider}</td><td>${b.service}</td><td>${b.date}</td><td>₹${b.price}</td><td><span class="badge badge-${b.status}">${b.status}</span></td></tr>`
+    ).join('') || '<tr><td colspan="7" class="loading-cell">No bookings found.</td></tr>';
+}
+
+async function loadAdminProviders() {
+    const r = await fetch('/api/providers');
+    const {providers} = await r.json();
+    document.getElementById('admin-providers-body').innerHTML = providers.map(p =>
+        `<tr><td>${p.id}</td><td>${p.name}</td><td>${p.category}</td><td>₹${p.hourly_rate}/hr</td><td>${p.avg_rating}⭐</td><td>${p.total_reviews}</td>
+        <td>${p.verified ? '✅ Yes':'❌ No'}</td>
+        <td>${!p.verified ? `<button class="btn-xs accept" onclick="verifyProvider(${p.id})">Verify</button>`:''}</td></tr>`
+    ).join('') || '<tr><td colspan="8" class="loading-cell">No providers found.</td></tr>';
+}
+
+async function verifyProvider(pid) {
+    await fetch(`/api/admin/providers/${pid}/verify`, {method:'PATCH'});
+    loadAdminProviders(); loadStats();
+}
+
+loadStats(); loadUsers(); loadAdminBookings(); loadAdminProviders();
+setInterval(()=>{ loadStats(); }, 30000);
+</script>
+</body>
+</html>
